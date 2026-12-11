@@ -1,3 +1,0 @@
-# dikram.github.io
-
-hello
