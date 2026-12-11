@@ -1,0 +1,1991 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dikra MASROUR — Spatial Workbench &amp; Applied Vision</title>
+
+  <!-- Fonts: Newsreader (Editorial Serif), Inter (Swiss UI Sans), JetBrains Mono (Scientific Telemetry) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            labBg: 'var(--bg-canvas)',
+            labSurface: 'var(--bg-surface)',
+            labBorder: 'var(--border-hairline)',
+            labGrid: 'var(--grid-dot)',
+            swissInk: 'var(--text-primary)',
+            swissSlate: 'var(--text-secondary)',
+          },
+          fontFamily: {
+            serif: ['Newsreader', 'Georgia', 'serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root {
+      --bg-canvas: #FAFAFB;
+      --bg-surface: #FFFFFF;
+      --bg-header: rgba(250, 250, 251, 0.92);
+      --border-hairline: #E6E8EE;
+      --text-primary: #111827;
+      --text-secondary: #4B5563;
+      --grid-dot: rgba(148, 163, 184, 0.24);
+      --cube-face-bg: rgba(255, 255, 255, 0.96);
+      --cube-face-shadow: 0 14px 34px -12px rgba(17, 24, 39, 0.11), inset 0 0 0 1px rgba(255, 255, 255, 0.9);
+      --cube-face-active-shadow: 0 20px 44px -12px rgba(17, 24, 39, 0.16), 0 0 0 2px var(--accent-soft);
+
+      --accent-primary: #2563EB;
+      --accent-secondary: #F97316;
+      --accent-soft: rgba(37, 99, 235, 0.08);
+      --accent-border: rgba(37, 99, 235, 0.32);
+      --cube-size: 270px;
+      --cube-half: 135px;
+    }
+
+    html.dark {
+      --bg-canvas: #0B0E14;
+      --bg-surface: #121722;
+      --bg-header: rgba(11, 14, 20, 0.90);
+      --border-hairline: #1E2636;
+      --text-primary: #F1F5F9;
+      --text-secondary: #94A3B8;
+      --grid-dot: rgba(148, 163, 184, 0.14);
+      --cube-face-bg: rgba(18, 23, 34, 0.96);
+      --cube-face-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+      --cube-face-active-shadow: 0 22px 48px -10px rgba(0, 0, 0, 0.78), 0 0 0 2px var(--accent-soft);
+    }
+
+    @media (min-width: 640px) {
+      :root {
+        --cube-size: 310px;
+        --cube-half: 155px;
+      }
+    }
+
+    body {
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    /* Whisper-faint M-Lab micro-dot matrix with radial edge fade */
+    .scientific-grid {
+      background-image: radial-gradient(circle, var(--grid-dot) 1px, transparent 1px);
+      background-size: 28px 28px;
+      -webkit-mask-image: radial-gradient(ellipse 84% 78% at 50% 48%, #000 58%, transparent 100%);
+      mask-image: radial-gradient(ellipse 84% 78% at 50% 48%, #000 58%, transparent 100%);
+    }
+
+    /* Dynamic Accent Utilities */
+    .text-accent { color: var(--accent-primary); }
+    .text-signal { color: var(--accent-secondary); }
+    .bg-accent { background-color: var(--accent-primary); }
+    .bg-accent-soft { background-color: var(--accent-soft); }
+    .border-accent { border-color: var(--accent-primary); }
+    .border-accent-soft { border-color: var(--accent-border); }
+
+    /* ============================================================
+       3D CUBE STAGE STYLES
+       ============================================================ */
+    .cube-scene {
+      width: var(--cube-size);
+      height: var(--cube-size);
+      perspective: 1150px;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .cube-rig {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+
+    .cube-rig.smooth-snap {
+      transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .cube-face {
+      position: absolute;
+      width: var(--cube-size);
+      height: var(--cube-size);
+      background: var(--cube-face-bg);
+      border: 1px solid var(--border-hairline);
+      border-radius: 16px;
+      box-shadow: var(--cube-face-shadow);
+      backface-visibility: visible;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 20px;
+      cursor: pointer;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
+    }
+
+    .cube-face.is-front-face {
+      border-color: var(--accent-primary);
+      box-shadow: var(--cube-face-active-shadow);
+    }
+
+    .face-front  { transform: rotateY(0deg) translateZ(var(--cube-half)); }
+    .face-right  { transform: rotateY(90deg) translateZ(var(--cube-half)); }
+    .face-back   { transform: rotateY(180deg) translateZ(var(--cube-half)); }
+    .face-left   { transform: rotateY(-90deg) translateZ(var(--cube-half)); }
+    .face-top    { transform: rotateX(90deg) translateZ(var(--cube-half)); }
+    .face-bottom { transform: rotateX(-90deg) translateZ(var(--cube-half)); }
+
+    /* Telemetry Margin Signals */
+    @keyframes quietPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.25); }
+    }
+
+    .signal-pip:hover .pip-indicator {
+      animation: quietPulse 1.1s infinite ease-in-out;
+    }
+
+    .signal-pip.captured {
+      border-color: #E11D48 !important;
+      background-color: rgba(225, 29, 72, 0.12) !important;
+      color: #F43F5E !important;
+    }
+
+    /* Custom Range Slider */
+    input[type="range"].lab-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: var(--border-hairline);
+      height: 5px;
+      border-radius: 999px;
+    }
+
+    input[type="range"].lab-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background: var(--accent-primary);
+      border: 2px solid var(--bg-surface);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+    }
+
+    /* Print Styling for Tailored 1-Page Resume — Always clean white paper */
+    @media print {
+      body {
+        background: #FFFFFF !important;
+        color: #111827 !important;
+      }
+      body * { visibility: hidden; }
+      #printableCvSheet, #printableCvSheet * {
+        visibility: visible;
+        color: #111827 !important;
+        background: #FFFFFF !important;
+      }
+      #printableCvSheet {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans text-swissInk bg-labBg">
+
+  <!-- Toast Banner -->
+  <div id="toastBanner" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200">
+    <div class="bg-labSurface border border-labBorder text-swissInk font-mono text-xs px-4 py-2.5 rounded-lg shadow-lg flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full bg-accent"></span>
+      <span id="toastText">Notification</span>
+    </div>
+  </div>
+
+  <!-- Gentle 25s Curiosity Safety-Net Hint -->
+  <div id="curiosityHint" class="hidden fixed bottom-5 right-5 z-40 max-w-xs bg-labSurface border border-labBorder shadow-lg rounded-xl p-3.5">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-[#E11D48] animate-pulse"></span>
+        <span class="font-mono text-[11px] uppercase tracking-wider text-[#E11D48] font-semibold">Spatial Telemetry</span>
+      </div>
+      <button onclick="dismissHint()" aria-label="Dismiss hint" class="font-mono text-xs text-swissSlate hover:text-swissInk px-1">✕</button>
+    </div>
+    <p class="mt-1.5 text-xs text-swissSlate leading-relaxed">
+      Tilt the cube to its <span class="font-mono text-swissInk font-medium">Bottom Face</span> or click the <span class="font-mono text-swissInk font-medium">3 margin signals</span> (<span id="hintCountLabel">0/3</span>) to unlock off-clock Field Notes.
+    </p>
+    <div class="mt-2.5 flex items-center justify-between">
+      <span class="font-mono text-[10px] text-swissSlate">or type <kbd class="px-1.5 py-0.5 bg-labBg border border-labBorder rounded text-swissInk">notes</kbd></span>
+      <button onclick="unlockFieldNotes(true)" class="font-mono text-[11px] text-[#E11D48] underline underline-offset-2 font-medium cursor-pointer">
+        Unlock now →
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- PERSISTENT TOP INSTRUMENT BAR                                         -->
+  <!-- ===================================================================== -->
+  <header style="background-color: var(--bg-header);" class="sticky top-0 z-30 backdrop-blur-md border-b border-labBorder">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3">
+      
+      <!-- Identity + Signal Pip #1 -->
+      <div class="flex items-center gap-3">
+        <button onclick="returnToCube()" class="flex items-baseline gap-2.5 text-left cursor-pointer group">
+          <span class="font-serif text-xl sm:text-2xl font-medium tracking-tight text-swissInk group-hover:text-accent transition-colors">
+            Dikra MASROUR
+          </span>
+          <span class="hidden lg:inline font-mono text-[11px] text-swissSlate">
+            Rabat, MA · MSc Valedictorian
+          </span>
+        </button>
+
+        <!-- SIGNAL PIP #1 -->
+        <button
+          id="pip-1"
+          onclick="captureSignal(1)"
+          title="Margin Signal 01 / 03"
+          class="signal-pip inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-labBorder bg-labSurface font-mono text-[10px] text-swissSlate hover:border-swissInk transition-colors cursor-pointer"
+        >
+          <span class="pip-indicator w-1.5 h-1.5 rounded-full bg-[#E11D48]"></span>
+          <span id="pip-1-text">SYS.01</span>
+        </button>
+      </div>
+
+      <!-- Stage Switcher Pills (Cube vs Active Workspace) -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button
+          id="navCubeBtn"
+          onclick="returnToCube()"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-xs font-medium bg-accent text-white transition-colors cursor-pointer"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/><path stroke-linecap="round" stroke-linejoin="round" d="M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"/></svg>
+          <span>3D Cube</span>
+        </button>
+
+        <div class="hidden md:flex items-center gap-1 bg-labSurface border border-labBorder p-1 rounded-lg">
+          <button onclick="enterFacet('edge')" data-wsnav="edge" class="ws-nav-btn px-2.5 py-1 rounded font-mono text-[11px] text-swissSlate hover:text-swissInk cursor-pointer">Edge AI</button>
+          <button onclick="enterFacet('research')" data-wsnav="research" class="ws-nav-btn px-2.5 py-1 rounded font-mono text-[11px] text-swissSlate hover:text-swissInk cursor-pointer">Research</button>
+          <button onclick="enterFacet('lead')" data-wsnav="lead" class="ws-nav-btn px-2.5 py-1 rounded font-mono text-[11px] text-swissSlate hover:text-swissInk cursor-pointer">Tech Lead</button>
+          <button onclick="enterFacet('trajectory')" data-wsnav="trajectory" class="ws-nav-btn px-2.5 py-1 rounded font-mono text-[11px] text-swissSlate hover:text-swissInk cursor-pointer">Trajectory</button>
+          <button onclick="enterFacet('dossier')" data-wsnav="dossier" class="ws-nav-btn px-2.5 py-1 rounded font-mono text-[11px] text-swissSlate hover:text-swissInk cursor-pointer">Stack &amp; CVs</button>
+        </div>
+      </div>
+
+      <!-- Theme Toggle, Direct Socials & Copy Email -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button
+          id="themeToggleBtn"
+          onclick="toggleTheme()"
+          title="Toggle Light / Dark Mode (Shortcut: T)"
+          aria-label="Toggle Light or Dark Mode"
+          class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg border border-labBorder bg-labSurface font-mono text-xs text-swissInk hover:border-swissInk transition-colors cursor-pointer"
+        >
+          <svg id="themeIconSun" class="hidden w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>
+          <svg id="themeIconMoon" class="w-3.5 h-3.5 text-swissSlate" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+          <span id="themeToggleLabel" class="hidden sm:inline text-[11px]">Dark</span>
+        </button>
+
+        <a href="https://github.com/dikraMasrour" target="_blank" rel="noopener noreferrer" aria-label="GitHub"
+           class="p-2 rounded-lg border border-labBorder bg-labSurface text-swissInk hover:border-swissInk transition-colors">
+          <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/></svg>
+        </a>
+        <a href="https://www.linkedin.com/in/dikra-masrour/" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn"
+           class="p-2 rounded-lg border border-labBorder bg-labSurface text-swissInk hover:border-swissInk transition-colors">
+          <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z"/></svg>
+        </a>
+        <button onclick="copyEmail()" title="Copy dikra.masrour.dm@gmail.com"
+           class="px-2.5 py-2 rounded-lg border border-labBorder bg-labSurface font-mono text-xs text-swissInk hover:border-swissInk transition-colors cursor-pointer">
+          Email
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- STAGE 1: INTERACTIVE 3D CUBE SPATIAL ENTRY                            -->
+  <!-- ===================================================================== -->
+  <main id="cubeStage" class="flex-1 scientific-grid flex flex-col justify-between">
+    <div class="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 my-auto">
+      
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
+        
+        <!-- Left Column: Spatial Brief & Active Facet Inspector (5 cols) -->
+        <div class="lg:col-span-5 space-y-5 order-2 lg:order-1">
+          <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-labSurface border border-labBorder">
+            <span class="w-2 h-2 rounded-full bg-accent"></span>
+            <span id="stageFacetCode" class="font-mono text-[11px] uppercase tracking-wider text-accent font-semibold">
+              FACET 01 / FRONT · CV &amp; EDGE AI
+            </span>
+          </div>
+
+          <h1 id="stageTitle" class="font-serif text-3xl sm:text-4xl lg:text-[42px] font-medium text-swissInk leading-[1.12] tracking-tight">
+            Computer Vision &amp; Edge AI Engineering
+          </h1>
+
+          <p id="stageDescription" class="text-sm sm:text-base text-swissSlate leading-relaxed">
+            Architecting 3D scene reconstruction, pose estimation, and quantized perception pipelines—achieving 20× model size reduction and 2× speedup for UAV and embedded silicon.
+          </p>
+
+          <!-- Key Metric Callout Pill -->
+          <div class="bg-labSurface border border-labBorder rounded-xl p-4 flex items-center justify-between gap-4">
+            <div>
+              <div class="font-mono text-[10px] uppercase tracking-wider text-swissSlate">Primary Signal</div>
+              <div id="stageMetricValue" class="font-mono text-base sm:text-lg font-semibold text-accent mt-0.5">
+                20× Compression · 2× FPS
+              </div>
+            </div>
+            <button
+              id="enterFacetCta"
+              onclick="enterCurrentCubeFacet()"
+              class="px-4 py-2.5 rounded-lg bg-accent text-white font-mono text-xs font-medium shadow-xs hover:opacity-95 transition-opacity cursor-pointer shrink-0"
+            >
+              Enter Facet →
+            </button>
+          </div>
+
+          <!-- Quick Orientation Controls -->
+          <div class="pt-2">
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-mono text-[11px] uppercase tracking-wider text-swissSlate">Orient Cube Face</span>
+              <span class="font-mono text-[11px] text-swissSlate">Drag cube freely or select</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="snapToFace('edge')" data-orient="edge" class="orient-btn px-3 py-1.5 rounded-lg font-mono text-xs font-medium bg-accent text-white cursor-pointer">
+                01 · Edge AI
+              </button>
+              <button onclick="snapToFace('research')" data-orient="research" class="orient-btn px-3 py-1.5 rounded-lg font-mono text-xs font-medium bg-labSurface border border-labBorder text-swissSlate hover:text-swissInk cursor-pointer">
+                02 · Research
+              </button>
+              <button onclick="snapToFace('lead')" data-orient="lead" class="orient-btn px-3 py-1.5 rounded-lg font-mono text-xs font-medium bg-labSurface border border-labBorder text-swissSlate hover:text-swissInk cursor-pointer">
+                03 · Tech Lead
+              </button>
+              <button onclick="snapToFace('trajectory')" data-orient="trajectory" class="orient-btn px-3 py-1.5 rounded-lg font-mono text-xs font-medium bg-labSurface border border-labBorder text-swissSlate hover:text-swissInk cursor-pointer">
+                04 · Trajectory
+              </button>
+              <button onclick="snapToFace('dossier')" data-orient="dossier" class="orient-btn px-3 py-1.5 rounded-lg font-mono text-xs font-medium bg-labSurface border border-labBorder text-swissSlate hover:text-swissInk cursor-pointer">
+                05 · Stack &amp; CVs
+              </button>
+              <button onclick="snapToFace('notes')" data-orient="notes" class="orient-btn px-3 py-1.5 rounded-lg font-mono text-xs font-medium bg-labSurface border border-labBorder text-swissSlate hover:text-swissInk cursor-pointer">
+                06 · ?
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Interactive 3D Cube Viewport (7 cols) -->
+        <div class="lg:col-span-7 flex flex-col items-center justify-center order-1 lg:order-2 py-6 sm:py-10">
+          
+          <!-- Coordinate Frame Reticle -->
+          <div class="relative flex items-center justify-center w-full max-w-md">
+            
+            <!-- Subtle Corner Reticles -->
+            <div class="hidden sm:block absolute -top-4 -left-2 font-mono text-[10px] text-swissSlate">
+              ROT // <span id="telemetryAngles">X: -14° Y: 24°</span>
+            </div>
+            <div class="hidden sm:block absolute -top-4 -right-2 font-mono text-[10px] text-swissSlate">
+              DOUBLE-CLICK FACE TO ENTER
+            </div>
+
+            <!-- 3D Cube Scene -->
+            <div id="cubeScene" class="cube-scene cursor-grab active:cursor-grabbing">
+              <div id="cubeRig" class="cube-rig">
+                
+                <!-- FACE 1: FRONT — CV & Edge AI -->
+                <div data-face="edge" class="cube-face face-front is-front-face">
+                  <div class="flex items-center justify-between">
+                    <span class="font-mono text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-blue-500/15 text-blue-600 dark:text-blue-400">
+                      01 · FRONT
+                    </span>
+                    <span class="font-mono text-xs font-semibold text-orange-600 dark:text-orange-400">20× EDGE</span>
+                  </div>
+                  <div>
+                    <div class="font-serif text-2xl font-medium text-swissInk leading-tight">
+                      CV &amp; Edge AI
+                    </div>
+                    <p class="mt-1.5 text-xs text-swissSlate leading-relaxed">
+                      3D reconstruction, UAV model compression, quantization &amp; real-time vision.
+                    </p>
+                  </div>
+                  <div class="pt-2 border-t border-labBorder flex items-center justify-between font-mono text-[11px] text-blue-600 dark:text-blue-400">
+                    <span>PyTorch · TensorRT · 3D</span>
+                    <span>Enter →</span>
+                  </div>
+                </div>
+
+                <!-- FACE 2: RIGHT — Research & Neuro-AI -->
+                <div data-face="research" class="cube-face face-right">
+                  <div class="flex items-center justify-between">
+                    <span class="font-mono text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-teal-500/15 text-teal-600 dark:text-teal-400">
+                      02 · RIGHT
+                    </span>
+                    <span class="font-mono text-xs font-semibold text-indigo-600 dark:text-indigo-400">EPFL · LUND</span>
+                  </div>
+                  <div>
+                    <div class="font-serif text-2xl font-medium text-swissInk leading-tight">
+                      Research &amp; Neuro-AI
+                    </div>
+                    <p class="mt-1.5 text-xs text-swissSlate leading-relaxed">
+                      DeepLabCut 3.0 benchmarks, 6-cam 3D pose calibration &amp; hyperspectral/NLP labs.
+                    </p>
+                  </div>
+                  <div class="pt-2 border-t border-labBorder flex items-center justify-between font-mono text-[11px] text-teal-600 dark:text-teal-400">
+                    <span>DLC 3.0 · 30-pt Pose</span>
+                    <span>Enter →</span>
+                  </div>
+                </div>
+
+                <!-- FACE 3: LEFT — Technical Lead & Product -->
+                <div data-face="lead" class="cube-face face-left">
+                  <div class="flex items-center justify-between">
+                    <span class="font-mono text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
+                      03 · LEFT
+                    </span>
+                    <span class="font-mono text-xs font-semibold text-amber-600 dark:text-amber-400">R&amp;D LEAD</span>
+                  </div>
+                  <div>
+                    <div class="font-serif text-2xl font-medium text-swissInk leading-tight">
+                      Tech Lead &amp; Product
+                    </div>
+                    <p class="mt-1.5 text-xs text-swissSlate leading-relaxed">
+                      Scoping CV roadmaps, mentoring researchers &amp; embedded/IoT co-design.
+                    </p>
+                  </div>
+                  <div class="pt-2 border-t border-labBorder flex items-center justify-between font-mono text-[11px] text-indigo-600 dark:text-indigo-400">
+                    <span>Harmony · Leyton</span>
+                    <span>Enter →</span>
+                  </div>
+                </div>
+
+                <!-- FACE 4: BACK — Career & Education Trajectory -->
+                <div data-face="trajectory" class="cube-face face-back">
+                  <div class="flex items-center justify-between">
+                    <span class="font-mono text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-500/15 text-slate-600 dark:text-slate-300">
+                      04 · BACK
+                    </span>
+                    <span class="font-mono text-xs font-semibold text-blue-600 dark:text-blue-400">2018–2026</span>
+                  </div>
+                  <div>
+                    <div class="font-serif text-2xl font-medium text-swissInk leading-tight">
+                      Trajectory &amp; Labs
+                    </div>
+                    <p class="mt-1.5 text-xs text-swissSlate leading-relaxed">
+                      Interactive split-pane dossier across Harmony, Leyton, EPFL, Lund, Oracle &amp; UIR.
+                    </p>
+                  </div>
+                  <div class="pt-2 border-t border-labBorder flex items-center justify-between font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                    <span>Valedictorian MSc</span>
+                    <span>Enter →</span>
+                  </div>
+                </div>
+
+                <!-- FACE 5: TOP — Stack & Tailored 1-Page CVs -->
+                <div data-face="dossier" class="cube-face face-top">
+                  <div class="flex items-center justify-between">
+                    <span class="font-mono text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                      05 · TOP
+                    </span>
+                    <span class="font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">3× 1-PAGE CVs</span>
+                  </div>
+                  <div>
+                    <div class="font-serif text-2xl font-medium text-swissInk leading-tight">
+                      Stack &amp; Tailored CVs
+                    </div>
+                    <p class="mt-1.5 text-xs text-swissSlate leading-relaxed">
+                      Categorized technical stack and instant PDF print/export for all 3 career tracks.
+                    </p>
+                  </div>
+                  <div class="pt-2 border-t border-labBorder flex items-center justify-between font-mono text-[11px] text-emerald-600 dark:text-emerald-400">
+                    <span>Edge · Research · Lead</span>
+                    <span>Enter →</span>
+                  </div>
+                </div>
+
+                <!-- FACE 6: BOTTOM — Hidden Personal Field Notes -->
+                <div data-face="notes" class="cube-face face-bottom">
+                  <div class="flex items-center justify-between">
+                    <span class="font-mono text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-400">
+                      06 · UNDERSIDE
+                    </span>
+                    <span id="bottomLockBadge" class="font-mono text-[10px] font-semibold text-rose-600 dark:text-rose-400">
+                      LOCKED
+                    </span>
+                  </div>
+                  <div>
+                    <div class="font-serif text-2xl font-medium text-swissInk leading-tight">
+                      Personal Field Notes
+                    </div>
+                    <p id="bottomFaceDesc" class="mt-1.5 text-xs text-swissSlate leading-relaxed">
+                      Off-clock human hardware: volleyball, worldbuilding games, Arabic calligraphy &amp; languages.
+                    </p>
+                  </div>
+                  <div class="pt-2 border-t border-labBorder flex items-center justify-between font-mono text-[11px] text-rose-600 dark:text-rose-400">
+                    <span>3 Signals or Bottom Tilt</span>
+                    <span>Inspect →</span>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Subtle Interaction Hint & Signal Pip #2 -->
+          <div class="mt-8 flex items-center gap-4">
+            <span class="font-mono text-[11px] text-swissSlate">
+              Drag to orbit · Click face to focus · Double-click to open
+            </span>
+
+            <!-- SIGNAL PIP #2 -->
+            <button
+              id="pip-2"
+              onclick="captureSignal(2)"
+              title="Margin Signal 02 / 03"
+              class="signal-pip inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-labBorder bg-labSurface font-mono text-[10px] text-swissSlate hover:border-swissInk transition-colors cursor-pointer"
+            >
+              <span class="pip-indicator w-1.5 h-1.5 rounded-full bg-[#E11D48]"></span>
+              <span id="pip-2-text">CAL.02</span>
+            </button>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- STAGE 2: NON-LINEAR DEDICATED FACET WORKSPACES                        -->
+  <!-- ===================================================================== -->
+  <section id="workspaceStage" class="hidden flex-1 flex flex-col">
+    
+    <!-- Workspace Sub-Header Bar -->
+    <div class="bg-labSurface border-b border-labBorder">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <button onclick="returnToCube()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-labBorder bg-labBg hover:border-swissInk font-mono text-xs text-swissInk transition-colors cursor-pointer">
+            ← Cube
+          </button>
+          <div>
+            <div id="wsEyebrow" class="font-mono text-[10px] uppercase tracking-widest text-accent font-semibold">
+              FACET 01 // CV &amp; EDGE AI
+            </div>
+            <h2 id="wsTitle" class="font-serif text-xl sm:text-2xl font-medium text-swissInk">
+              Computer Vision &amp; Edge AI Workbench
+            </h2>
+          </div>
+        </div>
+
+        <!-- Mobile / Quick Facet Switcher -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button onclick="enterFacet('edge')" data-ws-pill="edge" class="ws-pill px-2.5 py-1 rounded-md font-mono text-[11px] border border-labBorder cursor-pointer">01 Edge AI</button>
+          <button onclick="enterFacet('research')" data-ws-pill="research" class="ws-pill px-2.5 py-1 rounded-md font-mono text-[11px] border border-labBorder cursor-pointer">02 Research</button>
+          <button onclick="enterFacet('lead')" data-ws-pill="lead" class="ws-pill px-2.5 py-1 rounded-md font-mono text-[11px] border border-labBorder cursor-pointer">03 Tech Lead</button>
+          <button onclick="enterFacet('trajectory')" data-ws-pill="trajectory" class="ws-pill px-2.5 py-1 rounded-md font-mono text-[11px] border border-labBorder cursor-pointer">04 Trajectory</button>
+          <button onclick="enterFacet('dossier')" data-ws-pill="dossier" class="ws-pill px-2.5 py-1 rounded-md font-mono text-[11px] border border-labBorder cursor-pointer">05 Stack &amp; CVs</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Workspace View Container -->
+    <div class="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 flex-1">
+
+      <!-- =============================================================== -->
+      <!-- VIEW 1: CV & EDGE AI WORKSPACE                                  -->
+      <!-- =============================================================== -->
+      <div id="view-edge" class="facet-view hidden space-y-6">
+        
+        <!-- Telemetry Summary Strip (Static ground cards — no fake hover lift) -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="bg-labSurface border border-labBorder rounded-xl p-4">
+            <span class="font-mono text-[10px] uppercase tracking-wider text-swissSlate">Edge Optimization</span>
+            <div class="font-mono text-2xl font-semibold text-accent mt-1">20× Size · 2× FPS</div>
+            <p class="text-xs text-swissSlate mt-1">Supervised compression trade-off (99% → 92% F1) for UAV vision.</p>
+          </div>
+          <div class="bg-labSurface border border-labBorder rounded-xl p-4">
+            <span class="font-mono text-[10px] uppercase tracking-wider text-swissSlate">Spatial Perception</span>
+            <div class="font-mono text-2xl font-semibold text-swissInk mt-1">Single-View 3D</div>
+            <p class="text-xs text-swissSlate mt-1">Monocular sports frame 3D reconstruction, pose &amp; action segmentation.</p>
+          </div>
+          <div class="bg-labSurface border border-labBorder rounded-xl p-4">
+            <span class="font-mono text-[10px] uppercase tracking-wider text-swissSlate">Spectral Efficiency</span>
+            <div class="font-mono text-2xl font-semibold text-swissInk mt-1">Band + Distillation</div>
+            <p class="text-xs text-swissSlate mt-1">Hyperspectral semantic segmentation compressed for edge hardware.</p>
+          </div>
+        </div>
+
+        <!-- Primary Interactive Cards -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          
+          <!-- UAV Edge Compression Simulator Card -->
+          <div class="bg-labSurface border border-labBorder rounded-xl p-6 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[11px] text-accent font-semibold">HARMONY TECHNOLOGY · 2025–PRESENT</span>
+                <span class="font-mono text-[10px] px-2 py-0.5 rounded bg-labBg border border-labBorder text-swissSlate">Interactive Simulator</span>
+              </div>
+              <h3 class="mt-2 font-serif text-2xl font-medium text-swissInk">
+                UAV Edge Model Compression &amp; Trade-Off Analysis
+              </h3>
+              <p class="mt-2.5 text-sm text-swissSlate leading-relaxed">
+                Supervised structured pruning and quantization experiments to fit high-accuracy vision models onto resource-constrained UAV payloads, establishing explicit accuracy-vs-latency thresholds before hardware integration.
+              </p>
+
+              <!-- Interactive Slider -->
+              <div class="mt-5 p-4 rounded-xl bg-labBg border border-labBorder">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="font-mono text-[11px] uppercase tracking-wider text-swissInk font-medium">Compression Operating Point</span>
+                  <span id="edgeSimStage" class="font-mono text-[11px] text-signal font-semibold">20× Edge Target</span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  value="100"
+                  oninput="updateEdgeSimulator(this.value)"
+                  aria-label="Compression trade-off slider"
+                  class="lab-slider w-full my-2"
+                />
+                <div class="flex justify-between font-mono text-[10px] text-swissSlate mb-3">
+                  <span>Baseline FP32</span>
+                  <span>Mid Pruning</span>
+                  <span>20× Compressed</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2 pt-2 border-t border-labBorder">
+                  <div class="bg-labSurface p-2.5 rounded-lg border border-labBorder">
+                    <div class="font-mono text-[10px] text-swissSlate">Model Footprint</div>
+                    <div id="edgeSimSize" class="font-mono text-sm font-semibold text-accent mt-0.5">5.0% (20×)</div>
+                  </div>
+                  <div class="bg-labSurface p-2.5 rounded-lg border border-labBorder">
+                    <div class="font-mono text-[10px] text-swissSlate">Inference Speed</div>
+                    <div id="edgeSimSpeed" class="font-mono text-sm font-semibold text-accent mt-0.5">2.00× FPS</div>
+                  </div>
+                  <div class="bg-labSurface p-2.5 rounded-lg border border-labBorder">
+                    <div class="font-mono text-[10px] text-swissSlate">Validation F1</div>
+                    <div id="edgeSimF1" class="font-mono text-sm font-semibold text-swissInk mt-0.5">92.0%</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="mt-4 pt-3 border-t border-labBorder font-mono text-[11px] text-swissSlate flex justify-between">
+              <span>PyTorch · Quantization · Pruning</span>
+              <span class="text-accent">Benchmarked R&amp;D</span>
+            </div>
+          </div>
+
+          <!-- Multi-Domain CV & Hyperspectral Card -->
+          <div class="bg-labSurface border border-labBorder rounded-xl p-6 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[11px] text-accent font-semibold">3D VISION &amp; SPECTRAL EDGE</span>
+                <span class="font-mono text-[10px] px-2 py-0.5 rounded bg-labBg border border-labBorder text-swissSlate">Architecture Tabs</span>
+              </div>
+              <h3 class="mt-2 font-serif text-2xl font-medium text-swissInk">
+                3D Scene Reconstruction &amp; Hyperspectral Edge CV
+              </h3>
+              <p class="mt-2.5 text-sm text-swissSlate leading-relaxed">
+                Prototyping spatial geometry recovery and high-dimensional spectral segmentation under tight compute envelopes.
+              </p>
+
+              <!-- Interactive Architecture Selector -->
+              <div class="mt-5 p-4 rounded-xl bg-labBg border border-labBorder">
+                <div class="flex flex-wrap gap-1.5 mb-3">
+                  <button onclick="setEdgeSubTab('3d')" data-esub="3d" class="esub-btn px-2.5 py-1 rounded font-mono text-[11px] bg-accent text-white cursor-pointer">
+                    Single-View 3D Sports
+                  </button>
+                  <button onclick="setEdgeSubTab('multi')" data-esub="multi" class="esub-btn px-2.5 py-1 rounded font-mono text-[11px] bg-labSurface border border-labBorder text-swissSlate hover:text-swissInk cursor-pointer">
+                    Pose &amp; Action Pipelines
+                  </button>
+                  <button onclick="setEdgeSubTab('hyper')" data-esub="hyper" class="esub-btn px-2.5 py-1 rounded font-mono text-[11px] bg-labSurface border border-labBorder text-swissSlate hover:text-swissInk cursor-pointer">
+                    Hyperspectral Edge (UIR)
+                  </button>
+                </div>
+                <div id="edgeSubContent" class="bg-labSurface p-3.5 rounded-lg border border-labBorder text-xs text-swissSlate leading-relaxed">
+                  <strong class="text-swissInk font-medium block mb-1">Single-View 3D Reconstruction (Harmony Technology):</strong>
+                  Recovering 3D pitch geometry, camera calibration priors, and player spatial coordinates from monocular soccer broadcast frames without multi-camera rigs.
+                </div>
+              </div>
+            </div>
+            <div class="mt-4 pt-3 border-t border-labBorder font-mono text-[11px] text-swissSlate flex justify-between">
+              <span>OpenCV · DeepLabv3 · Knowledge Distillation</span>
+              <button onclick="enterFacet('dossier', 'edge')" class="text-accent underline underline-offset-2 cursor-pointer">View Edge AI CV →</button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- =============================================================== -->
+      <!-- VIEW 2: RESEARCH & NEURO-AI WORKSPACE                           -->
+      <!-- =============================================================== -->
+      <div id="view-research" class="facet-view hidden space-y-6">
+        
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          
+          <!-- EPFL M-Lab of Adaptive Intelligence -->
+          <div class="bg-labSurface border border-labBorder rounded-xl p-6 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[11px] text-accent font-semibold">EPFL · M-LAB OF ADAPTIVE INTELLIGENCE · 2024</span>
+                <span class="font-mono text-[10px] px-2 py-0.5 rounded bg-accent-soft text-accent font-medium">Upstream Merged</span>
+              </div>
+              <h3 class="mt-2 font-serif text-2xl font-medium text-swissInk">
+                DeepLabCut 3.0 Benchmarking &amp; DLC-Live Portability
+              </h3>
+              <p class="mt-2.5 text-sm text-swissSlate leading-relaxed">
+                AI Research Residency in Geneva contributing open-source evaluation tooling for the DeepLabCut 3.0 PyTorch migration and low-latency closed-loop inference.
+              </p>
+
+              <div class="mt-5 p-4 rounded-xl bg-labBg border border-labBorder">
+                <div class="flex flex-wrap gap-1.5 mb-3">
+                  <button onclick="setResEpflTab('guide')" data-repfl="guide" class="repfl-btn px-2.5 py-1 rounded font-mono text-[11px] bg-accent text-white cursor-pointer">
+                    Merged Benchmarking Guide
+                  </button>
+                  <button onclick="setResEpflTab('live')" data-repfl="live" class="repfl-btn px-2.5 py-1 rounded font-mono text-[11px] bg-labSurface border border-labBorder text-swissSlate hover:text-swissInk cursor-pointer">
+                    DLC-Live ONNX / TensorRT
+                  </button>
+                </div>
+                <div id="resEpflContent" class="bg-labSurface p-3.5 rounded-lg border border-labBorder text-xs text-swissSlate leading-relaxed">
+                  <strong class="text-swissInk font-medium block mb-1">User Benchmarking Guide (Merged Upstream):</strong>
+                  Authored standardized evaluation protocols comparing PyTorch-based DeepLabCut 3.0 backbones against legacy TensorFlow models across accuracy and runtime speed.
+                  <div class="mt-2">
+                    <a href="https://github.com/DeepLabCut/DeepLabCut/blob/main/docs/pytorch/Benchmarking_shuffle_guide.md" target="_blank" rel="noopener noreferrer" class="font-mono text-[11px] text-accent underline underline-offset-2">
+                      Open Upstream Docs on GitHub ↗
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="mt-4 pt-3 border-t border-labBorder font-mono text-[11px] text-swissSlate flex justify-between">
+              <span>PyTorch · TensorFlow · ONNX · TensorRT</span>
+              <span>Geneva, Switzerland</span>
+            </div>
+          </div>
+
+          <!-- Lund University Behavioural Neuroscience -->
+          <div class="bg-labSurface border border-labBorder rounded-xl p-6 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[11px] text-accent font-semibold">LUND UNIVERSITY · BEHAVIOURAL NEUROSCIENCE · 2023–2024</span>
+                <span class="font-mono text-[10px] px-2 py-0.5 rounded bg-labBg border border-labBorder text-swissSlate">6-Cam · 30 Keypoints</span>
+              </div>
+              <h3 class="mt-2 font-serif text-2xl font-medium text-swissInk">
+                Multi-Camera 3D Calibration &amp; Parkinson’s Pose Analysis
+              </h3>
+              <p class="mt-2.5 text-sm text-swissSlate leading-relaxed">
+                Implemented multi-view camera calibration across a 6-angle recording setup and benchmarked 3D pose estimation frameworks on 30-point rodent skeletons to quantify motor phenotypes.
+              </p>
+
+              <div class="mt-5 p-4 rounded-xl bg-labBg border border-labBorder">
+                <div class="grid grid-cols-3 gap-2 mb-3">
+                  <button onclick="setLundTool('dlc')" data-ltool="dlc" class="ltool-btn p-2 rounded-lg border border-accent bg-labSurface text-left cursor-pointer">
+                    <div class="font-mono text-xs font-semibold text-accent">DeepLabCut</div>
+                    <div class="font-mono text-[10px] text-swissSlate">30-pt precision</div>
+                  </button>
+                  <button onclick="setLundTool('sleap')" data-ltool="sleap" class="ltool-btn p-2 rounded-lg border border-labBorder bg-labSurface text-left cursor-pointer">
+                    <div class="font-mono text-xs font-semibold text-swissInk">SLEAP</div>
+                    <div class="font-mono text-[10px] text-swissSlate">Fast inference</div>
+                  </button>
+                  <button onclick="setLundTool('anipose')" data-ltool="anipose" class="ltool-btn p-2 rounded-lg border border-labBorder bg-labSurface text-left cursor-pointer">
+                    <div class="font-mono text-xs font-semibold text-swissInk">Anipose</div>
+                    <div class="font-mono text-[10px] text-swissSlate">3D triangulation</div>
+                  </button>
+                </div>
+                <p id="lundToolText" class="bg-labSurface p-3 rounded-lg border border-labBorder text-xs text-swissSlate leading-relaxed">
+                  <strong class="text-swissInk font-medium">DeepLabCut:</strong> Trained and evaluated models on lab-collected multi-angle mouse recordings for fine 30-keypoint skeletal tracking and Parkinsonian motor symptom exploration.
+                </p>
+              </div>
+            </div>
+            <div class="mt-4 pt-3 border-t border-labBorder font-mono text-[11px] text-swissSlate flex justify-between">
+              <span>Multi-View Geometry · 3D Triangulation</span>
+              <span>Lund, Sweden</span>
+            </div>
+          </div>
+
+          <!-- Oracle Labs & Dialectal NLP Research -->
+          <div class="lg:col-span-2 bg-labSurface border border-labBorder rounded-xl p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-mono text-[11px] text-accent font-semibold">ORACLE LABS &amp; UIR · APPLIED NLP &amp; DATA RESEARCH · 2022–2023</span>
+              <button onclick="enterFacet('dossier', 'research')" class="font-mono text-xs text-accent underline underline-offset-2 cursor-pointer">
+                View Research CV →
+              </button>
+            </div>
+            <div class="mt-3 grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div class="p-4 rounded-xl bg-labBg border border-labBorder">
+                <div class="font-mono text-xs font-semibold text-swissInk">NotebookDocGen (Oracle Labs)</div>
+                <p class="mt-1.5 text-xs text-swissSlate leading-relaxed">
+                  Curated Kaggle notebooks via API; fine-tuned CodeBERT (<strong class="text-accent">87% F1</strong>) for semantic task classification and PLBART for automated code-to-text documentation.
+                </p>
+                <a href="https://github.com/dikraMasrour/NotebookDocGen" target="_blank" rel="noopener noreferrer" class="mt-2 inline-block font-mono text-[11px] text-accent underline">Repository ↗</a>
+              </div>
+              <div class="p-4 rounded-xl bg-labBg border border-labBorder">
+                <div class="font-mono text-xs font-semibold text-swissInk">Schema Matching Framework (Oracle)</div>
+                <p class="mt-1.5 text-xs text-swissSlate leading-relaxed">
+                  Conducted SOTA literature synthesis and comparative benchmarking for a semi-automated relational database schema matching prototype.
+                </p>
+              </div>
+              <div class="p-4 rounded-xl bg-labBg border border-labBorder">
+                <div class="font-mono text-xs font-semibold text-swissInk">Moroccan ↔ Algerian NMT (UIR)</div>
+                <p class="mt-1.5 text-xs text-swissSlate leading-relaxed">
+                  Scraped parallel dialect data, expanded corpus <strong class="text-accent">13×</strong> via synthetic SMT augmentation, and trained BERT classifiers reaching <strong class="text-accent">93% accuracy</strong>.
+                </p>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- =============================================================== -->
+      <!-- VIEW 3: TECHNICAL LEAD & PRODUCT WORKSPACE                      -->
+      <!-- =============================================================== -->
+      <div id="view-lead" class="facet-view hidden space-y-6">
+        
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          
+          <div class="bg-labSurface border border-labBorder rounded-xl p-6">
+            <span class="font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-accent-soft text-accent font-semibold">
+              01 · Technical Supervision
+            </span>
+            <h3 class="mt-3 font-serif text-xl font-medium text-swissInk">
+              Mentoring &amp; Optimization Delivery
+            </h3>
+            <p class="mt-2 text-sm text-swissSlate leading-relaxed">
+              Supervised intern-led edge AI compression research at Harmony Technology—guiding experimental methodology from baseline FP32 to <strong class="text-swissInk font-medium">20× model size reduction</strong> and <strong class="text-swissInk font-medium">2× inference speedup</strong> with controlled accuracy trade-offs (99% → 92% F1).
+            </p>
+          </div>
+
+          <div class="bg-labSurface border border-labBorder rounded-xl p-6">
+            <span class="font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-accent-soft text-accent font-semibold">
+              02 · Cross-Functional Alignment
+            </span>
+            <h3 class="mt-3 font-serif text-xl font-medium text-swissInk">
+              Hardware–Software Co-Design
+            </h3>
+            <p class="mt-2 text-sm text-swissSlate leading-relaxed">
+              Bridging computer vision R&amp;D with IoT and embedded systems teams—translating model requirements across 3D reconstruction, pose, action segmentation, and UAV vision into realistic hardware budgets.
+            </p>
+          </div>
+
+          <div class="bg-labSurface border border-labBorder rounded-xl p-6">
+            <span class="font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-accent-soft text-accent font-semibold">
+              03 · R&amp;D Scoping &amp; Audits
+            </span>
+            <h3 class="mt-3 font-serif text-xl font-medium text-swissInk">
+              Technical Documentation &amp; Strategy
+            </h3>
+            <p class="mt-2 text-sm text-swissSlate leading-relaxed">
+              At Leyton, partnered with engineering clients to audit R&amp;D workflows, structure technical milestones, and articulate experimental uncertainty and outcomes for innovation financing programs.
+            </p>
+          </div>
+
+        </div>
+
+        <!-- Community & Technical Leadership Strip -->
+        <div class="bg-labSurface border border-labBorder rounded-xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div class="max-w-2xl">
+            <span class="font-mono text-[11px] text-accent font-semibold uppercase tracking-wider">Community &amp; Education Leadership</span>
+            <h3 class="mt-1 font-serif text-2xl font-medium text-swissInk">
+              Algorithmics &amp; Python Workshops for High School Students
+            </h3>
+            <p class="mt-2 text-sm text-swissSlate leading-relaxed">
+              Designed and led structured programming and algorithmic thinking workshops for 14–18 year old students (ICBR Alumni Association), alongside serving as General Secretary of the UIR IT Club (U1R17) and DigiGirlz STEM alumna.
+            </p>
+          </div>
+          <div class="shrink-0">
+            <button onclick="enterFacet('dossier', 'lead')" class="px-4 py-2.5 rounded-lg bg-accent text-white font-mono text-xs font-medium cursor-pointer">
+              Open Tech Lead CV →
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- =============================================================== -->
+      <!-- VIEW 4: INTERACTIVE SPLIT-PANE CAREER & EDUCATION TRAJECTORY    -->
+      <!-- =============================================================== -->
+      <div id="view-trajectory" class="facet-view hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          
+          <!-- Left Selector Spine (5 cols) -->
+          <div class="lg:col-span-5 space-y-2">
+            <button onclick="selectTrajectory('harmony')" data-traj="harmony" class="traj-btn w-full text-left p-4 rounded-xl border border-accent bg-labSurface transition-colors cursor-pointer">
+              <div class="flex items-center justify-between font-mono text-[11px]">
+                <span class="text-accent font-semibold">Jun 2025 – Present</span>
+                <span class="text-swissSlate">Rabat, MA</span>
+              </div>
+              <div class="font-serif text-lg font-medium text-swissInk mt-1">Computer Vision Lead / Research Engineer</div>
+              <div class="text-xs text-swissSlate">Harmony Technology (Netopia Solutions)</div>
+            </button>
+
+            <button onclick="selectTrajectory('leyton')" data-traj="leyton" class="traj-btn w-full text-left p-4 rounded-xl border border-labBorder bg-labSurface hover:border-swissInk transition-colors cursor-pointer">
+              <div class="flex items-center justify-between font-mono text-[11px]">
+                <span class="text-swissSlate font-medium">Dec 2024 – May 2025</span>
+                <span class="text-swissSlate">Casablanca, MA</span>
+              </div>
+              <div class="font-serif text-lg font-medium text-swissInk mt-1">R&amp;D Consultant</div>
+              <div class="text-xs text-swissSlate">Leyton Canada — Leyton</div>
+            </button>
+
+            <button onclick="selectTrajectory('epfl')" data-traj="epfl" class="traj-btn w-full text-left p-4 rounded-xl border border-labBorder bg-labSurface hover:border-swissInk transition-colors cursor-pointer">
+              <div class="flex items-center justify-between font-mono text-[11px]">
+                <span class="text-swissSlate font-medium">Jul 2024 – Aug 2024</span>
+                <span class="text-swissSlate">Geneva, CH</span>
+              </div>
+              <div class="font-serif text-lg font-medium text-swissInk mt-1">AI Research Resident</div>
+              <div class="text-xs text-swissSlate">M-Lab of Adaptive Intelligence — EPFL</div>
+            </button>
+
+            <button onclick="selectTrajectory('lund')" data-traj="lund" class="traj-btn w-full text-left p-4 rounded-xl border border-labBorder bg-labSurface hover:border-swissInk transition-colors cursor-pointer">
+              <div class="flex items-center justify-between font-mono text-[11px]">
+                <span class="text-swissSlate font-medium">Aug 2023 – Feb 2024</span>
+                <span class="text-swissSlate">Lund, SE (Remote)</span>
+              </div>
+              <div class="font-serif text-lg font-medium text-swissInk mt-1">Research Intern — 3D Pose &amp; Behavior</div>
+              <div class="text-xs text-swissSlate">Behavioural Neuroscience Lab — Lund University</div>
+            </button>
+
+            <button onclick="selectTrajectory('oracle')" data-traj="oracle" class="traj-btn w-full text-left p-4 rounded-xl border border-labBorder bg-labSurface hover:border-swissInk transition-colors cursor-pointer">
+              <div class="flex items-center justify-between font-mono text-[11px]">
+                <span class="text-swissSlate font-medium">Jul 2022 – Aug 2023</span>
+                <span class="text-swissSlate">Casablanca, MA</span>
+              </div>
+              <div class="font-serif text-lg font-medium text-swissInk mt-1">Machine Learning Intern (PFA &amp; PFE)</div>
+              <div class="text-xs text-swissSlate">Oracle Labs — Oracle</div>
+            </button>
+
+            <button onclick="selectTrajectory('uir')" data-traj="uir" class="traj-btn w-full text-left p-4 rounded-xl border border-labBorder bg-labSurface hover:border-swissInk transition-colors cursor-pointer">
+              <div class="flex items-center justify-between font-mono text-[11px]">
+                <span class="text-swissSlate font-medium">Sep 2018 – Jul 2023</span>
+                <span class="text-swissSlate">Valedictorian</span>
+              </div>
+              <div class="font-serif text-lg font-medium text-swissInk mt-1">MSc Computer Science Engineering</div>
+              <div class="text-xs text-swissSlate">International University of Rabat (UIR)</div>
+            </button>
+          </div>
+
+          <!-- Right Detailed Dossier Pane (7 cols) -->
+          <div id="trajectoryDossier" class="lg:col-span-7 bg-labSurface border border-labBorder rounded-xl p-6 sm:p-8">
+            <!-- Populated dynamically -->
+          </div>
+
+        </div>
+      </div>
+
+      <!-- =============================================================== -->
+      <!-- VIEW 5: STACK & TAILORED 1-PAGE RESUMES WORKSPACE               -->
+      <!-- =============================================================== -->
+      <div id="view-dossier" class="facet-view hidden space-y-8">
+        
+        <!-- Categorized Stack -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-labSurface border border-labBorder rounded-xl p-4">
+            <div class="font-mono text-[11px] font-semibold uppercase text-accent">Languages</div>
+            <p class="mt-2 font-mono text-xs text-swissInk leading-relaxed">Python, C/C++, SQL, Bash, R, Scala, Java</p>
+          </div>
+          <div class="bg-labSurface border border-labBorder rounded-xl p-4">
+            <div class="font-mono text-[11px] font-semibold uppercase text-accent">Vision &amp; Edge</div>
+            <p class="mt-2 font-mono text-xs text-swissInk leading-relaxed">OpenCV, ONNX, TensorRT, DeepLabCut, 3D Calibration, Quantization &amp; Pruning</p>
+          </div>
+          <div class="bg-labSurface border border-labBorder rounded-xl p-4">
+            <div class="font-mono text-[11px] font-semibold uppercase text-accent">ML &amp; NLP</div>
+            <p class="mt-2 font-mono text-xs text-swissInk leading-relaxed">PyTorch, TensorFlow, Hugging Face Transformers, Scikit-learn, NLTK</p>
+          </div>
+          <div class="bg-labSurface border border-labBorder rounded-xl p-4">
+            <div class="font-mono text-[11px] font-semibold uppercase text-accent">Systems &amp; Tools</div>
+            <p class="mt-2 font-mono text-xs text-swissInk leading-relaxed">Docker, Linux, Git, Azure DevOps, Lightning.ai, Streamlit, Jira, Notion</p>
+          </div>
+        </div>
+
+        <!-- Tailored 1-Page CV Selector + Live Printable Sheet -->
+        <div class="bg-labSurface border border-labBorder rounded-2xl overflow-hidden">
+          <div class="bg-labBg px-5 py-4 border-b border-labBorder flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-mono text-xs font-semibold text-swissInk uppercase mr-1">1-Page Track CV:</span>
+              <button onclick="selectCvTrack('edge')" data-cvtrack="edge" class="cv-track-btn px-3 py-1.5 rounded-lg font-mono text-xs font-medium bg-accent text-white cursor-pointer">
+                CV &amp; Edge AI Engineer
+              </button>
+              <button onclick="selectCvTrack('research')" data-cvtrack="research" class="cv-track-btn px-3 py-1.5 rounded-lg font-mono text-xs font-medium bg-labSurface border border-labBorder text-swissSlate hover:text-swissInk cursor-pointer">
+                AI / CV Research Engineer
+              </button>
+              <button onclick="selectCvTrack('lead')" data-cvtrack="lead" class="cv-track-btn px-3 py-1.5 rounded-lg font-mono text-xs font-medium bg-labSurface border border-labBorder text-swissSlate hover:text-swissInk cursor-pointer">
+                AI Technical Lead
+              </button>
+            </div>
+
+            <button onclick="window.print()" class="px-3.5 py-1.5 rounded-lg bg-accent text-white font-mono text-xs font-medium hover:opacity-90 cursor-pointer">
+              Print / Save 1-Page PDF
+            </button>
+          </div>
+
+          <div id="printableCvSheet" class="p-6 sm:p-10 max-w-4xl mx-auto text-swissInk space-y-5">
+            <!-- Dynamically populated 1-page CV sheet -->
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- PERSISTENT COMPACT FOOTER WITH SIGNAL PIP #3                          -->
+  <!-- ===================================================================== -->
+  <footer class="bg-labSurface border-t border-labBorder py-4">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 font-mono text-xs text-swissSlate">
+        <span>Dikra MASROUR</span>
+        <span>·</span>
+        <span>Rabat, Morocco</span>
+        <span>·</span>
+        <button onclick="copyEmail()" class="underline underline-offset-2 hover:text-swissInk cursor-pointer">dikra.masrour.dm@gmail.com</button>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <span class="font-mono text-[11px] text-swissSlate">
+          Signals: <strong id="signalCountFooter" class="text-swissInk">0/3</strong>
+        </span>
+
+        <!-- SIGNAL PIP #3 -->
+        <button
+          id="pip-3"
+          onclick="captureSignal(3)"
+          title="Margin Signal 03 / 03"
+          class="signal-pip inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-labBorder bg-labBg font-mono text-[10px] text-swissSlate hover:border-swissInk transition-colors cursor-pointer"
+        >
+          <span class="pip-indicator w-1.5 h-1.5 rounded-full bg-[#E11D48]"></span>
+          <span id="pip-3-text">NODE.03</span>
+        </button>
+
+        <button id="openNotesFooterBtn" onclick="openFieldNotes()" class="hidden font-mono text-[11px] px-2.5 py-1 rounded bg-rose-500/15 text-rose-600 dark:text-rose-400 font-semibold cursor-pointer">
+          ✦ Field Notes
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- UNLOCKED "PERSONAL FIELD NOTES" MODAL (OFF-CLOCK HUMAN HARDWARE)      -->
+  <!-- ===================================================================== -->
+  <div id="fieldNotesModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs overflow-y-auto p-4 sm:p-6">
+    <div class="max-w-3xl mx-auto my-6 bg-labBg border border-[#E11D48]/40 rounded-2xl shadow-2xl overflow-hidden">
+      
+      <div class="bg-[#111827] text-white px-6 py-4 flex items-center justify-between border-b border-white/10">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-[#E11D48]"></span>
+          <span class="font-mono text-xs uppercase tracking-widest text-[#FDA4AF] font-semibold">
+            Underside Unlocked // Personal Field Notes
+          </span>
+        </div>
+        <button onclick="closeFieldNotes()" class="font-mono text-xs text-white/75 hover:text-white px-2.5 py-1 rounded border border-white/20 cursor-pointer">
+          Close ✕
+        </button>
+      </div>
+
+      <div class="p-6 sm:p-8 space-y-6">
+        <div>
+          <h2 class="font-serif text-2xl sm:text-3xl font-medium text-swissInk leading-snug">
+            You looked beneath the surface. Here is the human hardware running underneath the stack.
+          </h2>
+          <p class="mt-1.5 text-sm text-swissSlate">
+            Spatial instincts, worldbuilding, reed-pen geometry, and the languages I think in.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          
+          <!-- Volleyball -->
+          <div class="bg-labSurface border border-labBorder rounded-xl p-5">
+            <div class="flex items-center justify-between font-mono text-[11px] text-[#E11D48] font-semibold">
+              <span>01 · COURT KINEMATICS</span>
+              <span>🏐</span>
+            </div>
+            <h3 class="mt-2 font-serif text-lg font-medium text-swissInk">Volleyball</h3>
+            <p class="mt-1.5 text-xs text-swissSlate leading-relaxed">
+              Former indoor university player (UIR Volleyball Team). Years on the court sharpen real-time trajectory estimation, spatial spacing, and high-trust team tempo.
+            </p>
+          </div>
+
+          <!-- Gaming -->
+          <div class="bg-labSurface border border-labBorder rounded-xl p-5">
+            <div class="flex items-center justify-between font-mono text-[11px] text-[#E11D48] font-semibold">
+              <span>02 · EMERGENT SYSTEMS</span>
+              <span>🎮</span>
+            </div>
+            <h3 class="mt-2 font-serif text-lg font-medium text-swissInk">Gaming &amp; Worldbuilding</h3>
+            <p class="mt-1.5 text-xs text-swissSlate leading-relaxed">
+              Drawn to rule-driven simulation sandboxes and rich lore—from architecting multi-household stories, careers, and self-sustaining homesteads in <em>The Sims 4</em> to narrative-driven worlds.
+            </p>
+          </div>
+
+          <!-- Arabic Calligraphy -->
+          <div class="bg-labSurface border border-labBorder rounded-xl p-5">
+            <div class="flex items-center justify-between font-mono text-[11px] text-[#E11D48] font-semibold">
+              <span>03 · PROPORTION &amp; RHYTHM</span>
+              <span>✒️</span>
+            </div>
+            <h3 class="mt-2 font-serif text-lg font-medium text-swissInk">Arabic Calligraphy</h3>
+            <p class="mt-1.5 text-xs text-swissSlate leading-relaxed">
+              Practicing reed-pen proportions, baseline cadence, and geometric balance. Every stroke obeys strict structural geometry before it can appear effortless.
+            </p>
+          </div>
+
+          <!-- Spoken Languages -->
+          <div class="bg-labSurface border border-labBorder rounded-xl p-5">
+            <div class="flex items-center justify-between font-mono text-[11px] text-[#E11D48] font-semibold">
+              <span>04 · SPOKEN LANGUAGES</span>
+              <span>TRILINGUAL</span>
+            </div>
+            <h3 class="mt-2 font-serif text-lg font-medium text-swissInk">Arabic · French · English</h3>
+            <div class="mt-2.5 flex gap-1.5">
+              <button onclick="setSpokenLang('ar')" data-slang="ar" class="slang-btn px-2.5 py-1 rounded font-mono text-[11px] bg-[#E11D48] text-white cursor-pointer">العربية</button>
+              <button onclick="setSpokenLang('fr')" data-slang="fr" class="slang-btn px-2.5 py-1 rounded font-mono text-[11px] bg-labBg border border-labBorder text-swissSlate cursor-pointer">Français</button>
+              <button onclick="setSpokenLang('en')" data-slang="en" class="slang-btn px-2.5 py-1 rounded font-mono text-[11px] bg-labBg border border-labBorder text-swissSlate cursor-pointer">English</button>
+            </div>
+            <p id="spokenLangDesc" class="mt-2 text-xs text-swissSlate leading-relaxed">
+              <strong class="text-swissInk">Arabic (Native):</strong> Moroccan Darija &amp; Modern Standard Arabic—also the linguistic foundation for my dialectal NLP research.
+            </p>
+          </div>
+
+        </div>
+
+        <!-- Direct Contact Strip inside Field Notes -->
+        <div class="bg-labSurface border border-labBorder rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="font-mono text-xs text-swissSlate">
+            Rabat, Morocco · <span class="text-swissInk font-medium">dikra.masrour.dm@gmail.com</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="copyEmail()" class="px-3 py-1.5 rounded-lg bg-[#E11D48] text-white font-mono text-xs cursor-pointer">Copy Email</button>
+            <a href="https://www.linkedin.com/in/dikra-masrour/" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg border border-labBorder font-mono text-xs text-swissInk hover:border-swissInk">LinkedIn ↗</a>
+            <a href="https://github.com/dikraMasrour" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg border border-labBorder font-mono text-xs text-swissInk hover:border-swissInk">GitHub ↗</a>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT CONTROLLER (3D CUBE, FACETS, SIMULATORS & EASTER EGG)      -->
+  <!-- ===================================================================== -->
+  <script>
+    // -------------------------------------------------------------------
+    // 0. FACET METADATA & M-LAB INSPIRED PALETTE DEFINITIONS
+    // -------------------------------------------------------------------
+    const FACETS = {
+      edge: {
+        code: 'FACET 01 / FRONT · CV & EDGE AI',
+        wsEyebrow: 'FACET 01 // APPLIED COMPUTER VISION & EDGE AI',
+        wsTitle: 'Computer Vision & Edge AI Workbench',
+        title: 'Computer Vision & Edge AI Engineering',
+        desc: 'Architecting 3D scene reconstruction, pose estimation, and quantized perception pipelines—achieving 20× model size reduction and 2× speedup for UAV and embedded silicon.',
+        metric: '20× Compression · 2× FPS',
+        primary: '#2563EB',
+        darkPrimary: '#3B82F6',
+        secondary: '#F97316',
+        darkSecondary: '#FB923C',
+        soft: 'rgba(37, 99, 235, 0.08)',
+        darkSoft: 'rgba(59, 130, 246, 0.16)',
+        border: 'rgba(37, 99, 235, 0.32)',
+        rotX: -12,
+        rotY: 18,
+      },
+      research: {
+        code: 'FACET 02 / RIGHT · RESEARCH & NEURO-AI',
+        wsEyebrow: 'FACET 02 // REPRODUCIBLE ML & NEURO-VISION',
+        wsTitle: 'Research & Neuro-AI Workbench',
+        title: 'Research & Neuro-AI Engineering',
+        desc: 'Open-source DeepLabCut 3.0 benchmarks at EPFL, 6-camera 3D behavioral pose calibration at Lund University, and applied NLP/spectral research.',
+        metric: 'DLC 3.0 Upstream · 6-Cam 3D Pose',
+        primary: '#0D9488',
+        darkPrimary: '#2DD4BF',
+        secondary: '#6366F1',
+        darkSecondary: '#818CF8',
+        soft: 'rgba(13, 148, 136, 0.08)',
+        darkSoft: 'rgba(45, 212, 191, 0.15)',
+        border: 'rgba(13, 148, 136, 0.32)',
+        rotX: -12,
+        rotY: -90,
+      },
+      lead: {
+        code: 'FACET 03 / LEFT · TECH LEAD & PRODUCT',
+        wsEyebrow: 'FACET 03 // R&D COORDINATION & TECHNICAL LEADERSHIP',
+        wsTitle: 'Technical Lead & Product Delivery',
+        title: 'Technical Lead & R&D Coordination',
+        desc: 'Scoping multi-domain CV initiatives, mentoring researchers to measurable compression milestones, and aligning R&D with embedded hardware constraints.',
+        metric: 'R&D Lifecycle · Intern Supervision',
+        primary: '#4338CA',
+        darkPrimary: '#818CF8',
+        secondary: '#D97706',
+        darkSecondary: '#FBBF24',
+        soft: 'rgba(67, 56, 202, 0.08)',
+        darkSoft: 'rgba(129, 140, 248, 0.16)',
+        border: 'rgba(67, 56, 202, 0.32)',
+        rotX: -12,
+        rotY: 90,
+      },
+      trajectory: {
+        code: 'FACET 04 / BACK · TRAJECTORY & LABS',
+        wsEyebrow: 'FACET 04 // CHRONOLOGY & INSTITUTIONAL DOSSIERS',
+        wsTitle: 'Career & Education Trajectory',
+        title: 'Career & Academic Trajectory',
+        desc: 'From MSc Computer Science Valedictorian (UIR) and Oracle Labs through Lund University, EPFL, Leyton, and Harmony Technology.',
+        metric: '6 Institutions · 2018 – Present',
+        primary: '#334155',
+        darkPrimary: '#94A3B8',
+        secondary: '#2563EB',
+        darkSecondary: '#60A5FA',
+        soft: 'rgba(51, 65, 85, 0.08)',
+        darkSoft: 'rgba(148, 163, 184, 0.15)',
+        border: 'rgba(51, 65, 85, 0.32)',
+        rotX: -12,
+        rotY: 180,
+      },
+      dossier: {
+        code: 'FACET 05 / TOP · STACK & TAILORED CVs',
+        wsEyebrow: 'FACET 05 // TECHNICAL TOOLKIT & 1-PAGE RESUMES',
+        wsTitle: 'Technical Stack & Tailored 1-Page CVs',
+        title: 'Stack & Tailored 1-Page Resumes',
+        desc: 'Inspect categorized engineering tools and export print-ready 1-page resumes tailored to Edge AI, Research, or Technical Lead tracks.',
+        metric: '3 Track-Specific 1-Page PDFs',
+        primary: '#059669',
+        darkPrimary: '#34D399',
+        secondary: '#0D9488',
+        darkSecondary: '#2DD4BF',
+        soft: 'rgba(5, 150, 105, 0.08)',
+        darkSoft: 'rgba(52, 211, 153, 0.15)',
+        border: 'rgba(5, 150, 105, 0.32)',
+        rotX: -90,
+        rotY: 0,
+      },
+      notes: {
+        code: 'FACET 06 / UNDERSIDE · PERSONAL FIELD NOTES',
+        wsEyebrow: 'FACET 06 // OFF-CLOCK HUMAN HARDWARE',
+        wsTitle: 'Personal Field Notes',
+        title: 'Underside: Personal Field Notes',
+        desc: 'A quiet drawer behind the engineering workbench—volleyball kinematics, simulation games, Arabic calligraphy, and spoken languages.',
+        metric: 'Volleyball · Calligraphy · 3 Languages',
+        primary: '#E11D48',
+        darkPrimary: '#FB7185',
+        secondary: '#F97316',
+        darkSecondary: '#FB923C',
+        soft: 'rgba(225, 29, 72, 0.08)',
+        darkSoft: 'rgba(251, 113, 133, 0.16)',
+        border: 'rgba(225, 29, 72, 0.32)',
+        rotX: 90,
+        rotY: 0,
+      },
+    };
+
+    let activeCubeFace = 'edge';
+
+    // -------------------------------------------------------------------
+    // 1. LIGHT / DARK THEME CONTROLLER
+    // -------------------------------------------------------------------
+    let isDarkMode = false;
+
+    function applyTheme(dark, persist = true) {
+      isDarkMode = dark;
+      document.documentElement.classList.toggle('dark', dark);
+      const sun = document.getElementById('themeIconSun');
+      const moon = document.getElementById('themeIconMoon');
+      const label = document.getElementById('themeToggleLabel');
+      if (sun && moon && label) {
+        sun.classList.toggle('hidden', !dark);
+        moon.classList.toggle('hidden', dark);
+        label.textContent = dark ? 'Light' : 'Dark';
+      }
+      if (persist) {
+        try { localStorage.setItem('dm-lab-theme', dark ? 'dark' : 'light'); } catch (e) {}
+      }
+      if (typeof activeCubeFace !== 'undefined') {
+        applyPalette(activeCubeFace);
+      }
+    }
+
+    function toggleTheme() {
+      applyTheme(!isDarkMode, true);
+      showToast(isDarkMode ? 'Switched to Dark Lab Mode' : 'Switched to Light Gallery Mode');
+    }
+
+    (function initTheme() {
+      let saved = null;
+      try { saved = localStorage.getItem('dm-lab-theme'); } catch (e) {}
+      if (saved === 'dark') {
+        applyTheme(true, false);
+      } else if (saved === 'light') {
+        applyTheme(false, false);
+      } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        applyTheme(true, false);
+      }
+    })();
+
+    // -------------------------------------------------------------------
+    // 2. 3D CUBE STATE & INTERACTION
+    // -------------------------------------------------------------------
+    let rotX = -14;
+    let rotY = 22;
+    let isDragging = false;
+    let dragMoved = false;
+    let startX = 0;
+    let startY = 0;
+    let fieldNotesUnlocked = false;
+
+    const cubeRig = document.getElementById('cubeRig');
+    const cubeScene = document.getElementById('cubeScene');
+
+    function applyPalette(facetKey) {
+      const f = FACETS[facetKey] || FACETS.edge;
+      const root = document.documentElement;
+      root.style.setProperty('--accent-primary', isDarkMode ? f.darkPrimary : f.primary);
+      root.style.setProperty('--accent-secondary', isDarkMode ? f.darkSecondary : f.secondary);
+      root.style.setProperty('--accent-soft', isDarkMode ? f.darkSoft : f.soft);
+      root.style.setProperty('--accent-border', f.border);
+    }
+
+    function updateCubeStageUI(facetKey) {
+      activeCubeFace = facetKey;
+      const f = FACETS[facetKey];
+      applyPalette(facetKey);
+
+      document.getElementById('stageFacetCode').textContent = f.code;
+      document.getElementById('stageTitle').textContent = f.title;
+      document.getElementById('stageDescription').textContent = f.desc;
+      document.getElementById('stageMetricValue').textContent = f.metric;
+
+      const cta = document.getElementById('enterFacetCta');
+      if (facetKey === 'notes' && !fieldNotesUnlocked) {
+        cta.textContent = 'Unlock Underside →';
+      } else if (facetKey === 'notes') {
+        cta.textContent = 'Open Field Notes →';
+      } else {
+        cta.textContent = 'Enter Facet →';
+      }
+
+      // Highlight matching face border
+      document.querySelectorAll('.cube-face').forEach((el) => {
+        el.classList.toggle('is-front-face', el.dataset.face === facetKey);
+      });
+
+      // Highlight orientation buttons
+      document.querySelectorAll('.orient-btn').forEach((btn) => {
+        const active = btn.dataset.orient === facetKey;
+        btn.className = active
+          ? 'orient-btn px-3 py-1.5 rounded-lg font-mono text-xs font-medium bg-accent text-white cursor-pointer'
+          : 'orient-btn px-3 py-1.5 rounded-lg font-mono text-xs font-medium bg-labSurface border border-labBorder text-swissSlate hover:text-swissInk cursor-pointer';
+      });
+    }
+
+    function renderCubeTransform() {
+      cubeRig.style.transform = `rotateX(${rotX}deg) rotateY(${rotY}deg)`;
+      const angleEl = document.getElementById('telemetryAngles');
+      if (angleEl) {
+        angleEl.textContent = `X: ${Math.round(rotX)}° Y: ${Math.round(rotY)}°`;
+      }
+    }
+
+    // Determine which cube face points most toward the camera using 3D rotation math
+    function detectFacingSide(rxDeg, ryDeg) {
+      const rx = (rxDeg * Math.PI) / 180;
+      const ry = (ryDeg * Math.PI) / 180;
+      const cosX = Math.cos(rx), sinX = Math.sin(rx);
+      const cosY = Math.cos(ry), sinY = Math.sin(ry);
+
+      // Rotate a face normal (nx, ny, nz) by Y then X (matching CSS rotateX(rx) rotateY(ry))
+      function zAfterRotation(nx, ny, nz) {
+        // After rotateY(ry):
+        const x1 = nx * cosY + nz * sinY;
+        const y1 = ny;
+        const z1 = -nx * sinY + nz * cosY;
+        // After rotateX(rx):
+        const z2 = y1 * sinX + z1 * cosX;
+        return z2;
+      }
+
+      const candidates = [
+        { key: 'edge', z: zAfterRotation(0, 0, 1) },
+        { key: 'trajectory', z: zAfterRotation(0, 0, -1) },
+        { key: 'research', z: zAfterRotation(1, 0, 0) },
+        { key: 'lead', z: zAfterRotation(-1, 0, 0) },
+        { key: 'dossier', z: zAfterRotation(0, -1, 0) },
+        { key: 'notes', z: zAfterRotation(0, 1, 0) },
+      ];
+
+      candidates.sort((a, b) => b.z - a.z);
+      return candidates[0].key;
+    }
+
+    function snapToFace(facetKey) {
+      const target = FACETS[facetKey];
+      if (!target) return;
+
+      // Normalize current rotY to closest equivalent angle so spinning feels natural
+      const currentTurns = Math.round(rotY / 360);
+      rotX = target.rotX;
+      rotY = target.rotY + currentTurns * 360;
+
+      cubeRig.classList.add('smooth-snap');
+      renderCubeTransform();
+      updateCubeStageUI(facetKey);
+
+      if (facetKey === 'notes' && !fieldNotesUnlocked) {
+        unlockFieldNotes(false, 'Underside discovered — Personal Field Notes unlocked!');
+      }
+    }
+
+    // Pointer Drag Orbiting
+    cubeScene.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      dragMoved = false;
+      startX = e.clientX;
+      startY = e.clientY;
+      cubeRig.classList.remove('smooth-snap');
+      cubeScene.setPointerCapture(e.pointerId);
+    });
+
+    cubeScene.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+        dragMoved = true;
+      }
+      rotY += dx * 0.45;
+      rotX -= dy * 0.45;
+      rotX = Math.max(-95, Math.min(95, rotX));
+      startX = e.clientX;
+      startY = e.clientY;
+
+      renderCubeTransform();
+      const facing = detectFacingSide(rotX, rotY);
+      if (facing !== activeCubeFace) {
+        updateCubeStageUI(facing);
+        if (facing === 'notes' && !fieldNotesUnlocked) {
+          unlockFieldNotes(false, 'You tilted to the underside — Field Notes unlocked!');
+        }
+      }
+    });
+
+    cubeScene.addEventListener('pointerup', (e) => {
+      if (!isDragging) return;
+      isDragging = false;
+      cubeScene.releasePointerCapture(e.pointerId);
+
+      // If it was a clean click (not a drag), focus the clicked face
+      if (!dragMoved) {
+        const faceEl = e.target.closest('.cube-face');
+        if (faceEl) {
+          const clickedKey = faceEl.dataset.face;
+          if (clickedKey === activeCubeFace) {
+            enterCurrentCubeFacet();
+          } else {
+            snapToFace(clickedKey);
+          }
+        }
+      }
+    });
+
+    // Double-click any cube face to enter immediately
+    cubeScene.addEventListener('dblclick', (e) => {
+      const faceEl = e.target.closest('.cube-face');
+      if (faceEl) {
+        const key = faceEl.dataset.face;
+        updateCubeStageUI(key);
+        enterCurrentCubeFacet();
+      }
+    });
+
+    function enterCurrentCubeFacet() {
+      if (activeCubeFace === 'notes') {
+        if (!fieldNotesUnlocked) {
+          unlockFieldNotes(false, 'Underside unlocked — Personal Field Notes revealed!');
+        } else {
+          openFieldNotes();
+        }
+        return;
+      }
+      enterFacet(activeCubeFace);
+    }
+
+    // -------------------------------------------------------------------
+    // 2. STAGE SWITCHING (3D CUBE <-> DEDICATED FACET WORKSPACES)
+    // -------------------------------------------------------------------
+    function returnToCube() {
+      document.getElementById('workspaceStage').classList.add('hidden');
+      document.getElementById('cubeStage').classList.remove('hidden');
+
+      const navCubeBtn = document.getElementById('navCubeBtn');
+      navCubeBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-xs font-medium bg-accent text-white transition-colors cursor-pointer';
+
+      document.querySelectorAll('.ws-nav-btn').forEach((b) => {
+        b.className = 'ws-nav-btn px-2.5 py-1 rounded font-mono text-[11px] text-swissSlate hover:text-swissInk cursor-pointer';
+      });
+
+      applyPalette(activeCubeFace);
+    }
+
+    function enterFacet(facetKey, optionalCvTrack) {
+      if (facetKey === 'notes') {
+        openFieldNotes();
+        return;
+      }
+
+      const f = FACETS[facetKey] || FACETS.edge;
+      activeCubeFace = facetKey;
+      applyPalette(facetKey);
+
+      document.getElementById('cubeStage').classList.add('hidden');
+      document.getElementById('workspaceStage').classList.remove('hidden');
+
+      document.getElementById('wsEyebrow').textContent = f.wsEyebrow;
+      document.getElementById('wsTitle').textContent = f.wsTitle;
+
+      // Update top bar button states
+      const navCubeBtn = document.getElementById('navCubeBtn');
+      navCubeBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-xs font-medium bg-labSurface border border-labBorder text-swissInk hover:border-swissInk transition-colors cursor-pointer';
+
+      document.querySelectorAll('.ws-nav-btn').forEach((btn) => {
+        const active = btn.dataset.wsnav === facetKey;
+        btn.className = active
+          ? 'ws-nav-btn px-2.5 py-1 rounded font-mono text-[11px] font-medium bg-accent text-white cursor-pointer'
+          : 'ws-nav-btn px-2.5 py-1 rounded font-mono text-[11px] text-swissSlate hover:text-swissInk cursor-pointer';
+      });
+
+      document.querySelectorAll('.ws-pill').forEach((pill) => {
+        const active = pill.dataset.wsPill === facetKey;
+        pill.className = active
+          ? 'ws-pill px-2.5 py-1 rounded-md font-mono text-[11px] font-medium bg-accent text-white cursor-pointer'
+          : 'ws-pill px-2.5 py-1 rounded-md font-mono text-[11px] bg-labSurface border border-labBorder text-swissSlate hover:text-swissInk cursor-pointer';
+      });
+
+      // Show active workspace view
+      document.querySelectorAll('.facet-view').forEach((v) => v.classList.add('hidden'));
+      const activeView = document.getElementById(`view-${facetKey}`);
+      if (activeView) activeView.classList.remove('hidden');
+
+      if (facetKey === 'dossier') {
+        selectCvTrack(optionalCvTrack || 'edge');
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // -------------------------------------------------------------------
+    // 3. INTERACTIVE WORKSPACE CONTROLS
+    // -------------------------------------------------------------------
+    function updateEdgeSimulator(val) {
+      const r = Number(val) / 100;
+      const sizePct = (100 - r * 95).toFixed(1);
+      const factor = (1 + r * 19).toFixed(1);
+      const speed = (1 + r * 1.0).toFixed(2);
+      const f1 = (99.0 - r * 7.0).toFixed(1);
+
+      document.getElementById('edgeSimSize').textContent = r === 0 ? '100% (1×)' : `${sizePct}% (${factor}×)`;
+      document.getElementById('edgeSimSpeed').textContent = `${speed}× FPS`;
+      document.getElementById('edgeSimF1').textContent = `${f1}%`;
+
+      const stage = document.getElementById('edgeSimStage');
+      if (r < 0.25) {
+        stage.textContent = 'Baseline FP32';
+      } else if (r < 0.85) {
+        stage.textContent = 'Intermediate Pruning';
+      } else {
+        stage.textContent = '20× Edge Target';
+      }
+    }
+
+    const edgeSubTabs = {
+      '3d': '<strong class="text-swissInk font-medium block mb-1">Single-View 3D Reconstruction (Harmony Technology):</strong> Recovering 3D pitch geometry, camera calibration priors, and player spatial coordinates from monocular soccer broadcast frames without multi-camera rigs.',
+      'multi': '<strong class="text-swissInk font-medium block mb-1">Pose Estimation, Action Segmentation &amp; Facial Recognition:</strong> Designing modular multi-stage computer vision pipelines tailored to edge memory and throughput budgets.',
+      'hyper': '<strong class="text-swissInk font-medium block mb-1">Edge CV for Hyperspectral Imagery (TICLab — UIR):</strong> Built U-Net/DeepLabv3 and FCN segmentation pipelines on geospatial multispectral/hyperspectral data; studied dynamic band selection, quantization, pruning, and knowledge distillation.',
+    };
+
+    function setEdgeSubTab(key) {
+      document.querySelectorAll('.esub-btn').forEach((btn) => {
+        const active = btn.dataset.esub === key;
+        btn.className = active
+          ? 'esub-btn px-2.5 py-1 rounded font-mono text-[11px] bg-accent text-white cursor-pointer'
+          : 'esub-btn px-2.5 py-1 rounded font-mono text-[11px] bg-labSurface border border-labBorder text-swissSlate hover:text-swissInk cursor-pointer';
+      });
+      document.getElementById('edgeSubContent').innerHTML = edgeSubTabs[key];
+    }
+
+    const resEpflTabs = {
+      guide: `<strong class="text-swissInk font-medium block mb-1">User Benchmarking Guide (Merged Upstream):</strong>
+        Authored standardized evaluation protocols comparing PyTorch-based DeepLabCut 3.0 backbones against legacy TensorFlow models across accuracy and runtime speed.
+        <div class="mt-2"><a href="https://github.com/DeepLabCut/DeepLabCut/blob/main/docs/pytorch/Benchmarking_shuffle_guide.md" target="_blank" rel="noopener noreferrer" class="font-mono text-[11px] text-accent underline underline-offset-2">Open Upstream Docs on GitHub ↗</a></div>`,
+      live: `<strong class="text-swissInk font-medium block mb-1">DLC-Live PyTorch &amp; ONNX/TensorRT Extensions:</strong>
+        Prototyped TensorFlow-to-PyTorch migration modules and ONNX/TensorRT export pipelines in <a href="https://github.com/DeepLabCut/DeepLabCut-live" target="_blank" rel="noopener noreferrer" class="text-accent underline">DLC-Live</a> to enable lightweight cross-platform inference.`,
+    };
+
+    function setResEpflTab(key) {
+      document.querySelectorAll('.repfl-btn').forEach((btn) => {
+        const active = btn.dataset.repfl === key;
+        btn.className = active
+          ? 'repfl-btn px-2.5 py-1 rounded font-mono text-[11px] bg-accent text-white cursor-pointer'
+          : 'repfl-btn px-2.5 py-1 rounded font-mono text-[11px] bg-labSurface border border-labBorder text-swissSlate hover:text-swissInk cursor-pointer';
+      });
+      document.getElementById('resEpflContent').innerHTML = resEpflTabs[key];
+    }
+
+    const lundTools = {
+      dlc: '<strong class="text-swissInk font-medium">DeepLabCut:</strong> Trained and evaluated models on lab-collected multi-angle mouse recordings for fine 30-keypoint skeletal tracking and Parkinsonian motor symptom exploration.',
+      sleap: '<strong class="text-swissInk font-medium">SLEAP:</strong> Benchmarked inference throughput and iterative labeling speed across multi-angle behavioral video recordings.',
+      anipose: '<strong class="text-swissInk font-medium">Anipose:</strong> Applied 6-camera intrinsic/extrinsic calibration parameters to triangulate 2D detections into metric 3D skeletal trajectories.',
+    };
+
+    function setLundTool(tool) {
+      document.querySelectorAll('.ltool-btn').forEach((btn) => {
+        const active = btn.dataset.ltool === tool;
+        btn.classList.toggle('border-accent', active);
+        btn.classList.toggle('border-labBorder', !active);
+        btn.querySelector('div').classList.toggle('text-accent', active);
+        btn.querySelector('div').classList.toggle('text-swissInk', !active);
+      });
+      document.getElementById('lundToolText').innerHTML = lundTools[tool];
+    }
+
+    // -------------------------------------------------------------------
+    // 4. TRAJECTORY SPLIT-PANE DOSSIER
+    // -------------------------------------------------------------------
+    const TRAJECTORY_DATA = {
+      harmony: {
+        period: 'Jun 2025 – Present · Rabat, Morocco',
+        role: 'Computer Vision Lead / Research Engineer',
+        org: 'Harmony Technology (part of Netopia Solutions)',
+        tags: ['3D Computer Vision', 'Edge AI', 'UAV Vision', 'R&D Prototyping'],
+        bullets: [
+          'Architected and prototyped computer vision pipelines spanning single-view 3D scene/sports reconstruction, action segmentation, pose estimation, and facial recognition.',
+          'Supervised edge AI compression experiments achieving 20× model size reduction and 2× inference speedup with a controlled F1 trade-off (99% → 92%) for UAV vision.',
+          'Partnered with IoT and embedded systems engineers to evaluate hardware-software integration constraints and technical feasibility.',
+        ],
+      },
+      leyton: {
+        period: 'Dec 2024 – May 2025 · Casablanca, Morocco',
+        role: 'R&D Consultant',
+        org: 'Leyton Canada — Leyton',
+        tags: ['Technical Scoping', 'R&D Documentation', 'Client Alignment'],
+        bullets: [
+          'Scoped and documented clients’ technical R&D activities, experimental methodologies, and engineering outcomes to align with innovation funding criteria.',
+          'Maintained direct technical stakeholder alignment across multi-disciplinary engineering teams.',
+        ],
+      },
+      epfl: {
+        period: 'Jul 2024 – Aug 2024 · Geneva, Switzerland',
+        role: 'AI Research Resident',
+        org: 'M-Lab of Adaptive Intelligence — EPFL',
+        tags: ['DeepLabCut 3.0', 'PyTorch', 'ONNX / TensorRT', 'Open Source'],
+        bullets: [
+          'Authored and merged a User Benchmarking Guide into the upstream DeepLabCut 3.0 repository comparing PyTorch-based models against legacy TensorFlow implementations.',
+          'Prototyped TensorFlow-to-PyTorch migration modules and ONNX/TensorRT export extensions for DLC-Live to support fast, portable inference.',
+          'Led and participated in lab study sessions on behavioral neuroscience and computer vision.',
+        ],
+      },
+      lund: {
+        period: 'Aug 2023 – Feb 2024 · Lund, Sweden (Remote)',
+        role: 'Research Intern — 3D Pose & Behavioral Analysis',
+        org: 'Behavioural Neuroscience Lab — Lund University',
+        tags: ['6-Camera Calibration', '3D Pose Estimation', 'Behavioral Neuroscience'],
+        bullets: [
+          'Implemented multi-camera calibration for a 6-camera recording setup and benchmarked pose estimation frameworks (DeepLabCut, SLEAP, Anipose) on 30-keypoint mice skeletons.',
+          'Trained and evaluated pose estimation models on lab-collected experimental data for behavioral/motor analysis of Parkinson’s disease symptoms.',
+        ],
+      },
+      oracle: {
+        period: 'Jul 2022 – Oct 2022 · Feb 2023 – Aug 2023 · Casablanca, Morocco',
+        role: 'Machine Learning Intern (PFA & PFE)',
+        org: 'Oracle Labs — Oracle',
+        tags: ['CodeBERT', 'PLBART', 'Schema Matching', 'NLP'],
+        bullets: [
+          'Built an automated notebook documentation pipeline using Kaggle data, fine-tuning CodeBERT for semantic task classification (87% F1) and PLBART for code-to-text generation.',
+          'Contributed to a semi-automated relational database schema matching framework, including literature benchmarking and prototype implementation.',
+        ],
+      },
+      uir: {
+        period: 'Sep 2018 – Jul 2023 · Rabat, Morocco',
+        role: 'MSc in Computer Science Engineering — Valedictorian',
+        org: 'International University of Rabat (UIR)',
+        tags: ['Valedictorian', 'Big Data & AI', 'Hyperspectral Edge CV', 'Dialectal NLP'],
+        bullets: [
+          'Graduated 1st in cohort (Valedictorian) with a specialization in Big Data, AI & Data Science.',
+          'Edge CV for Hyperspectral Imagery (TICLab): Built U-Net/DeepLabv3 and FCN segmentation pipelines and studied band selection, quantization, pruning, and distillation.',
+          'Moroccan ↔ Algerian Dialectal Translation: Scraped and augmented dialect text (13× augmentation) and trained BERT classifiers achieving 93% accuracy.',
+        ],
+      },
+    };
+
+    function selectTrajectory(key) {
+      const d = TRAJECTORY_DATA[key];
+      document.querySelectorAll('.traj-btn').forEach((btn) => {
+        const active = btn.dataset.traj === key;
+        btn.classList.toggle('border-accent', active);
+        btn.classList.toggle('border-labBorder', !active);
+        btn.querySelector('span').classList.toggle('text-accent', active);
+        btn.querySelector('span').classList.toggle('font-semibold', active);
+      });
+
+      document.getElementById('trajectoryDossier').innerHTML = `
+        <div class="font-mono text-xs text-accent font-semibold">${d.period}</div>
+        <h3 class="mt-1.5 font-serif text-2xl sm:text-3xl font-medium text-swissInk">${d.role}</h3>
+        <div class="text-sm font-medium text-swissSlate mt-0.5">${d.org}</div>
+        <div class="mt-4 flex flex-wrap gap-1.5">
+          ${d.tags.map((t) => `<span class="font-mono text-[11px] px-2.5 py-0.5 rounded bg-labBg border border-labBorder text-swissInk">${t}</span>`).join('')}
+        </div>
+        <ul class="mt-5 pt-5 border-t border-labBorder space-y-2.5 text-sm text-swissSlate list-disc pl-5 leading-relaxed">
+          ${d.bullets.map((b) => `<li>${b}</li>`).join('')}
+        </ul>
+      `;
+    }
+
+    // -------------------------------------------------------------------
+    // 5. TAILORED 1-PAGE RESUME RENDERER
+    // -------------------------------------------------------------------
+    const CV_TRACKS = {
+      edge: {
+        summary: 'Computer Vision and Edge AI engineer experienced in 3D reconstruction, pose estimation, action segmentation, and neural network optimization. Strong track record prototyping CV pipelines and leading edge model compression experiments (20× size reduction, 2× speedup).',
+        order: ['harmony', 'epfl', 'lund', 'oracle', 'leyton'],
+      },
+      research: {
+        summary: 'Applied AI researcher with experience in pose estimation, 3D vision, model compression, and NLP/ML experimentation across EPFL, Lund University, and Oracle Labs. MSc Valedictorian and upstream DeepLabCut 3.0 contributor.',
+        order: ['harmony', 'epfl', 'lund', 'oracle', 'leyton'],
+      },
+      lead: {
+        summary: 'Technical R&D lead and computer vision engineer bridging applied ML experimentation, cross-functional embedded teams, and structured technical scoping. MSc Valedictorian experienced in mentoring researchers and aligning AI capabilities with hardware constraints.',
+        order: ['harmony', 'leyton', 'epfl', 'lund', 'oracle'],
+      },
+    };
+
+    function selectCvTrack(track) {
+      document.querySelectorAll('.cv-track-btn').forEach((btn) => {
+        const active = btn.dataset.cvtrack === track;
+        btn.className = active
+          ? 'cv-track-btn px-3 py-1.5 rounded-lg font-mono text-xs font-medium bg-accent text-white cursor-pointer'
+          : 'cv-track-btn px-3 py-1.5 rounded-lg font-mono text-xs font-medium bg-labSurface border border-labBorder text-swissSlate hover:text-swissInk cursor-pointer';
+      });
+
+      const cfg = CV_TRACKS[track];
+      const blocks = {
+        harmony: `<div>
+          <div class="flex justify-between font-semibold text-swissInk"><span>Computer Vision Lead / Research Engineer — <em>Harmony Technology (Netopia Solutions)</em></span><span class="font-mono text-[11px] text-swissSlate">Jun 2025 – Present · Rabat</span></div>
+          <ul class="list-disc pl-4 mt-1 text-swissSlate space-y-0.5">
+            <li>Architected and prototyped CV pipelines across 3D scene/object reconstruction, action segmentation, pose estimation, and facial recognition.</li>
+            <li>Supervised edge AI optimization achieving <strong>20× model size reduction</strong> and <strong>2× inference speedup</strong> (99% to 92% F1 trade-off) for UAV vision.</li>
+          </ul></div>`,
+        leyton: `<div>
+          <div class="flex justify-between font-semibold text-swissInk"><span>R&amp;D Consultant — <em>Leyton Canada – Leyton</em></span><span class="font-mono text-[11px] text-swissSlate">Dec 2024 – May 2025 · Casablanca</span></div>
+          <ul class="list-disc pl-4 mt-1 text-swissSlate space-y-0.5">
+            <li>Scoped and documented clients’ technical R&amp;D methodologies and outcomes to align engineering work with innovation funding criteria.</li>
+          </ul></div>`,
+        epfl: `<div>
+          <div class="flex justify-between font-semibold text-swissInk"><span>AI Research Resident — <em>M-Lab of Adaptive Intelligence, EPFL</em></span><span class="font-mono text-[11px] text-swissSlate">Jul 2024 – Aug 2024 · Geneva</span></div>
+          <ul class="list-disc pl-4 mt-1 text-swissSlate space-y-0.5">
+            <li>Authored and merged a User Benchmarking Guide into upstream DeepLabCut 3.0 comparing PyTorch vs. legacy TensorFlow models.</li>
+            <li>Prototyped TensorFlow-to-PyTorch migration modules and ONNX/TensorRT export extensions for DLC-Live inference and portability.</li>
+          </ul></div>`,
+        lund: `<div>
+          <div class="flex justify-between font-semibold text-swissInk"><span>Research Intern — <em>Behavioural Neuroscience Lab, Lund University</em></span><span class="font-mono text-[11px] text-swissSlate">Aug 2023 – Feb 2024 · Lund (Remote)</span></div>
+          <ul class="list-disc pl-4 mt-1 text-swissSlate space-y-0.5">
+            <li>Implemented 6-camera calibration and benchmarked pose frameworks (DeepLabCut, SLEAP, Anipose) on 30-keypoint mice skeletons for motor phenotype analysis.</li>
+          </ul></div>`,
+        oracle: `<div>
+          <div class="flex justify-between font-semibold text-swissInk"><span>Machine Learning Intern (PFA &amp; PFE) — <em>Oracle Labs – Oracle</em></span><span class="font-mono text-[11px] text-swissSlate">Jul 2022 – Oct 2022; Feb 2023 – Aug 2023 · Casablanca</span></div>
+          <ul class="list-disc pl-4 mt-1 text-swissSlate space-y-0.5">
+            <li>Built an automated notebook documentation pipeline on Kaggle data, fine-tuning CodeBERT (87% F1) and PLBART for code-to-text generation, and contributed to a relational database schema matching prototype.</li>
+          </ul></div>`,
+      };
+
+      document.getElementById('printableCvSheet').innerHTML = `
+        <div class="border-b-2 border-accent pb-3 text-center">
+          <h2 class="font-serif text-2xl sm:text-3xl font-semibold text-swissInk">Dikra MASROUR</h2>
+          <p class="font-mono text-[11px] text-swissSlate mt-1">+212 6-74-95-28-96 · dikra.masrour.dm@gmail.com · linkedin.com/in/dikra-masrour · github.com/dikraMasrour · Morocco</p>
+        </div>
+        <p class="text-xs leading-relaxed text-swissInk"><strong class="font-mono uppercase text-accent">Summary |</strong> ${cfg.summary}</p>
+        <div>
+          <h3 class="font-serif text-base font-semibold text-accent border-b border-labBorder pb-1 mb-2.5">Experience</h3>
+          <div class="space-y-2.5 text-xs leading-relaxed">${cfg.order.map((k) => blocks[k]).join('')}</div>
+        </div>
+        <div>
+          <h3 class="font-serif text-base font-semibold text-accent border-b border-labBorder pb-1 mb-2">Selected Research &amp; Projects</h3>
+          <div class="space-y-1.5 text-xs leading-relaxed text-swissSlate">
+            <p><strong class="text-swissInk">Edge CV for Hyperspectral Imagery Analysis (TICLab – UIR, Oct 2023 – Jul 2024):</strong> Built semantic segmentation pipelines (U-Net/DeepLabv3, FCN) on multispectral/hyperspectral data; investigated band selection, quantization, pruning, and distillation.</p>
+            <p><strong class="text-swissInk">Dialectal Translation: Moroccan to/from Algerian (UIR, May 2022 – Oct 2022):</strong> Scraped and augmented Moroccan/Algerian dialect text (13× augmentation) and trained BERT sequence classifiers (93% accuracy).</p>
+          </div>
+        </div>
+        <div class="pt-2 border-t border-labBorder text-xs space-y-1">
+          <p><strong class="text-accent">Languages &amp; ML:</strong> Python, C/C++, SQL, Bash | PyTorch, TensorFlow, OpenCV, ONNX, TensorRT, Hugging Face Transformers, Scikit-learn</p>
+          <p><strong class="text-accent">Systems &amp; Tools:</strong> Docker, Azure DevOps, Git, Linux, Lightning.ai, Streamlit, Jira, Confluence, Notion</p>
+          <div class="flex justify-between pt-1 font-medium">
+            <span>MSc in Computer Science Engineering (Big Data, AI &amp; Data Science — <em>Valedictorian</em>) — UIR</span>
+            <span class="font-mono text-[11px] text-swissSlate">Sep 2018 – Jul 2023</span>
+          </div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------
+    // 6. GAMIFIED "PERSONAL FIELD NOTES" EASTER EGG
+    // -------------------------------------------------------------------
+    const capturedSignals = new Set();
+    let hintDismissed = false;
+
+    function captureSignal(id) {
+      if (!capturedSignals.has(id)) {
+        capturedSignals.add(id);
+        const pip = document.getElementById(`pip-${id}`);
+        if (pip) {
+          pip.classList.add('captured');
+          document.getElementById(`pip-${id}-text`).textContent = `✓ 0${id}`;
+        }
+        const count = capturedSignals.size;
+        document.getElementById('signalCountFooter').textContent = `${count}/3`;
+        document.getElementById('hintCountLabel').textContent = `${count}/3`;
+
+        if (count < 3) {
+          showToast(`Margin signal ${count}/3 captured.`);
+        } else {
+          unlockFieldNotes(false, '3/3 Margin signals synchronized — Field Notes unlocked!');
+        }
+      } else if (fieldNotesUnlocked) {
+        openFieldNotes();
+      }
+    }
+
+    function unlockFieldNotes(openImmediately, customToast) {
+      fieldNotesUnlocked = true;
+      document.getElementById('curiosityHint').classList.add('hidden');
+      document.getElementById('openNotesFooterBtn').classList.remove('hidden');
+
+      const lockBadge = document.getElementById('bottomLockBadge');
+      if (lockBadge) lockBadge.textContent = 'UNLOCKED';
+
+      [1, 2, 3].forEach((id) => {
+        capturedSignals.add(id);
+        const pip = document.getElementById(`pip-${id}`);
+        if (pip) {
+          pip.classList.add('captured');
+          document.getElementById(`pip-${id}-text`).textContent = `✓ 0${id}`;
+        }
+      });
+      document.getElementById('signalCountFooter').textContent = '3/3';
+
+      if (activeCubeFace === 'notes') {
+        document.getElementById('enterFacetCta').textContent = 'Open Field Notes →';
+      }
+
+      showToast(customToast || 'Personal Field Notes unlocked!');
+      setTimeout(() => openFieldNotes(), openImmediately ? 120 : 380);
+    }
+
+    function openFieldNotes() {
+      document.getElementById('fieldNotesModal').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeFieldNotes() {
+      document.getElementById('fieldNotesModal').classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    function dismissHint() {
+      hintDismissed = true;
+      document.getElementById('curiosityHint').classList.add('hidden');
+    }
+
+    setTimeout(() => {
+      if (!fieldNotesUnlocked && !hintDismissed) {
+        document.getElementById('curiosityHint').classList.remove('hidden');
+      }
+    }, 25000);
+
+    let keyBuffer = '';
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeFieldNotes();
+        if (!document.getElementById('workspaceStage').classList.contains('hidden')) {
+          returnToCube();
+        }
+        return;
+      }
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.key.length === 1) {
+        const lower = e.key.toLowerCase();
+        keyBuffer = (keyBuffer + lower).slice(-5);
+        if (keyBuffer === 'notes') {
+          unlockFieldNotes(true);
+          return;
+        }
+        if (lower === 't' && keyBuffer !== 'not') {
+          toggleTheme();
+        }
+      }
+    });
+
+    const spokenLangTexts = {
+      ar: '<strong class="text-swissInk">Arabic (Native):</strong> Moroccan Darija &amp; Modern Standard Arabic—also the linguistic foundation for my dialectal NLP research.',
+      fr: '<strong class="text-swissInk">French (Fluent):</strong> Academic, R&amp;D consulting, and cross-functional engineering communication across Francophone teams.',
+      en: '<strong class="text-swissInk">English (Fluent):</strong> Primary working language for open-source contributions (EPFL/DeepLabCut), international research labs (Lund), and technical writing.',
+    };
+
+    function setSpokenLang(code) {
+      document.querySelectorAll('.slang-btn').forEach((btn) => {
+        const active = btn.dataset.slang === code;
+        btn.className = active
+          ? 'slang-btn px-2.5 py-1 rounded font-mono text-[11px] bg-[#E11D48] text-white cursor-pointer'
+          : 'slang-btn px-2.5 py-1 rounded font-mono text-[11px] bg-labBg border border-labBorder text-swissSlate cursor-pointer';
+      });
+      document.getElementById('spokenLangDesc').innerHTML = spokenLangTexts[code];
+    }
+
+    // -------------------------------------------------------------------
+    // 7. UTILITIES & INIT
+    // -------------------------------------------------------------------
+    function copyEmail() {
+      const email = 'dikra.masrour.dm@gmail.com';
+      const el = document.createElement('textarea');
+      el.value = email;
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand('copy');
+      document.body.removeChild(el);
+      showToast('Copied dikra.masrour.dm@gmail.com');
+    }
+
+    let toastTimer;
+    function showToast(msg) {
+      const banner = document.getElementById('toastBanner');
+      document.getElementById('toastText').textContent = msg;
+      banner.classList.remove('opacity-0', 'translate-y-2');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        banner.classList.add('opacity-0', 'translate-y-2');
+      }, 2800);
+    }
+
+    // Initialize initial cube pose & trajectory/CV views
+    renderCubeTransform();
+    updateCubeStageUI('edge');
+    selectTrajectory('harmony');
+    selectCvTrack('edge');
+  </script>
+</body>
+</html>
